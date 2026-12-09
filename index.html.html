@@ -1,0 +1,2415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PIXEL ODYSSEY: The Shifting Labyrinth</title>
+    <!-- Crisp Retro Pixel Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <!-- PeerJS for Real P2P Room Key & Open/Private Multiplayer -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
+    <style>
+        :root {
+            --bg-dark: #090a10;
+            --panel-bg: rgba(14, 17, 28, 0.94);
+            --border-light: #4a5568;
+            --accent-gold: #ffd700;
+            --accent-cyan: #00f0ff;
+            --accent-green: #38e54d;
+            --accent-red: #ff3b5c;
+            --text-main: #f1f5f9;
+            --text-muted: #94a3b8;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Press Start 2P', monospace;
+            overflow: hidden;
+        }
+
+        /* Crisp Low-Pixel Canvas Scaling */
+        #game-stage {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #050609;
+        }
+
+        canvas#pixelCanvas {
+            width: 100vw;
+            height: 100vh;
+            object-fit: contain;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: -webkit-crisp-edges;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        /* Portrait Orientation Blocker on Mobile */
+        #portrait-lock {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: #070912;
+            z-index: 9999;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+            gap: 20px;
+        }
+
+        .phone-rotate-icon {
+            width: 54px;
+            height: 92px;
+            border: 4px solid var(--accent-cyan);
+            border-radius: 10px;
+            position: relative;
+            animation: rotatePhone 2s infinite ease-in-out;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.4);
+        }
+        .phone-rotate-icon::after {
+            content: '';
+            position: absolute;
+            bottom: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: var(--accent-cyan);
+        }
+
+        @keyframes rotatePhone {
+            0%, 20% { transform: rotate(0deg); }
+            50%, 80% { transform: rotate(-90deg); }
+            100% { transform: rotate(0deg); }
+        }
+
+        @media (max-width: 900px) and (orientation: portrait) {
+            #portrait-lock {
+                display: flex;
+            }
+        }
+
+        /* Top Retro HUD Bar */
+        #top-hud {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 44px;
+            background: linear-gradient(180deg, rgba(8,10,16,0.92) 0%, rgba(8,10,16,0.6) 100%);
+            border-bottom: 2px solid rgba(255,255,255,0.12);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            z-index: 30;
+            font-size: 10px;
+            pointer-events: none;
+        }
+
+        .hud-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .hud-pill {
+            background: rgba(15, 20, 34, 0.88);
+            border: 2px solid #334155;
+            padding: 5px 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 2px 2px 0 #000;
+        }
+
+        .hud-btn {
+            background: #1e293b;
+            border: 2px solid #64748b;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            padding: 6px 8px;
+            cursor: pointer;
+            box-shadow: 2px 2px 0 #000;
+        }
+        .hud-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: none;
+        }
+
+        /* Mobile On-Screen Gamepad Overlay */
+        #mobile-gamepad {
+            display: none;
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 25;
+        }
+        #mobile-gamepad.active {
+            display: block;
+        }
+
+        .dpad-zone {
+            position: absolute;
+            bottom: 18px;
+            left: 22px;
+            width: 136px;
+            height: 136px;
+            pointer-events: auto;
+        }
+
+        .dpad-cross {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        .pad-dir {
+            position: absolute;
+            width: 44px;
+            height: 44px;
+            background: rgba(20, 26, 42, 0.68);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            color: rgba(255, 255, 255, 0.85);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.7);
+        }
+        .pad-dir.pressed {
+            background: rgba(0, 240, 255, 0.55);
+            border-color: #fff;
+            transform: scale(0.95);
+        }
+        .pad-up { top: 0; left: 46px; }
+        .pad-down { bottom: 0; left: 46px; }
+        .pad-left { top: 46px; left: 0; }
+        .pad-right { top: 46px; right: 0; }
+        .pad-center {
+            position: absolute;
+            top: 46px;
+            left: 46px;
+            width: 44px;
+            height: 44px;
+            background: rgba(20, 26, 42, 0.5);
+            border: 2px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .action-zone {
+            position: absolute;
+            bottom: 22px;
+            right: 24px;
+            display: flex;
+            gap: 16px;
+            align-items: flex-end;
+            pointer-events: auto;
+        }
+
+        .action-btn {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.55);
+            font-family: 'Press Start 2P', monospace;
+            font-size: 8px;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.8);
+        }
+        .action-btn.dash-btn {
+            background: rgba(255, 174, 0, 0.45);
+            margin-bottom: 18px;
+        }
+        .action-btn.pulse-btn {
+            background: rgba(0, 240, 255, 0.45);
+        }
+        .action-btn:active, .action-btn.pressed {
+            transform: translate(2px, 2px) scale(0.95);
+            filter: brightness(1.4);
+        }
+
+        /* Retro Modal Screens */
+        .retro-modal {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 7, 14, 0.88);
+            z-index: 60;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 12px;
+            overflow-y: auto;
+        }
+        .retro-modal.hidden {
+            display: none;
+        }
+
+        .pixel-box {
+            background: var(--panel-bg);
+            border: 4px solid #64748b;
+            box-shadow: 0 0 0 4px #0f172a, 8px 8px 0 #000;
+            width: 100%;
+            max-width: 780px;
+            max-height: 94vh;
+            overflow-y: auto;
+            padding: 18px;
+        }
+
+        .game-logo {
+            text-align: center;
+            font-size: clamp(14px, 2.8vw, 22px);
+            color: var(--accent-gold);
+            text-shadow: 3px 3px 0 #991b1b;
+            margin-bottom: 6px;
+            line-height: 1.4;
+        }
+
+        .game-tagline {
+            text-align: center;
+            font-size: 9px;
+            color: var(--text-muted);
+            margin-bottom: 16px;
+            line-height: 1.5;
+        }
+
+        .sec-head {
+            font-size: 10px;
+            color: var(--accent-cyan);
+            margin: 12px 0 8px;
+            text-transform: uppercase;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        /* Theme Cards */
+        .theme-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .theme-card {
+            background: #111625;
+            border: 3px solid #334155;
+            padding: 10px 8px;
+            cursor: pointer;
+            text-align: center;
+            transition: transform 0.1s;
+        }
+        .theme-card:hover {
+            border-color: #94a3b8;
+        }
+        .theme-card.active {
+            border-color: var(--accent-gold);
+            background: #1e2438;
+            box-shadow: 3px 3px 0 #000;
+        }
+        .theme-swatch {
+            height: 22px;
+            margin-bottom: 8px;
+            border: 2px solid #000;
+        }
+        .theme-name {
+            font-size: 9px;
+            color: #fff;
+            margin-bottom: 5px;
+            line-height: 1.3;
+        }
+        .theme-desc {
+            font-size: 7px;
+            color: var(--text-muted);
+            line-height: 1.4;
+        }
+
+        /* Mode Tabs */
+        .mode-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+
+        .pixel-btn {
+            background: #1e293b;
+            border: 3px solid #475569;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            padding: 12px 10px;
+            cursor: pointer;
+            text-align: center;
+            box-shadow: 4px 4px 0 #000;
+        }
+        .pixel-btn:active {
+            transform: translate(2px, 2px);
+            box-shadow: 2px 2px 0 #000;
+        }
+        .pixel-btn.active {
+            background: #0f3460;
+            border-color: var(--accent-cyan);
+            color: var(--accent-cyan);
+        }
+        .pixel-btn.primary {
+            background: #15803d;
+            border-color: #4ade80;
+            color: #fff;
+            width: 100%;
+            font-size: 12px;
+            padding: 14px;
+            margin-top: 10px;
+        }
+        .pixel-btn.primary:disabled {
+            background: #334155;
+            border-color: #475569;
+            color: #94a3b8;
+            cursor: not-allowed;
+        }
+
+        /* Multiplayer Room Panel */
+        .mp-box {
+            background: #0b0f19;
+            border: 2px solid #334155;
+            padding: 12px;
+            margin-bottom: 12px;
+        }
+
+        .mp-controls-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 10px;
+            align-items: center;
+        }
+
+        .pixel-input {
+            background: #05070c;
+            border: 2px solid #475569;
+            color: var(--accent-gold);
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            padding: 9px 10px;
+            outline: none;
+            text-transform: uppercase;
+        }
+        .pixel-input:focus {
+            border-color: var(--accent-cyan);
+        }
+
+        .room-key-banner {
+            background: #131b2e;
+            border: 2px dashed var(--accent-gold);
+            padding: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 10px;
+            font-size: 9px;
+        }
+
+        .roster-slots {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .slot-item {
+            background: #141a29;
+            border: 2px solid #2d3748;
+            padding: 7px 8px;
+            font-size: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .open-rooms-list {
+            max-height: 110px;
+            overflow-y: auto;
+            border: 2px solid #1e293b;
+            background: #070a12;
+            padding: 6px;
+            margin-top: 8px;
+            font-size: 8px;
+        }
+
+        .open-room-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 6px;
+            border-bottom: 1px solid #1e293b;
+        }
+        .open-room-row:last-child { border-bottom: none; }
+
+        /* Ending Chronicle Overlay */
+        #ending-overlay {
+            position: fixed;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 94%;
+            max-width: 740px;
+            background: rgba(10, 13, 24, 0.92);
+            border: 4px solid var(--accent-gold);
+            box-shadow: 0 0 0 4px #000, 0 12px 32px rgba(0,0,0,0.85);
+            padding: 14px 16px;
+            z-index: 55;
+            display: none;
+        }
+
+        .chronicle-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 8px;
+            margin: 10px 0;
+        }
+
+        .chronicle-card {
+            background: #131829;
+            border: 2px solid #334155;
+            padding: 8px;
+            font-size: 8px;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 680px) {
+            .theme-grid {
+                grid-template-columns: 1fr;
+            }
+            .pixel-box {
+                padding: 12px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Mobile Portrait Prompt -->
+    <div id="portrait-lock">
+        <div class="phone-rotate-icon"></div>
+        <div style="font-size: 13px; color: var(--accent-cyan); line-height: 1.6;">ROTATE DEVICE TO LANDSCAPE</div>
+        <div style="font-size: 9px; color: var(--text-muted); max-width: 300px; line-height: 1.6;">
+            Pixel Odyssey requires horizontal landscape orientation for full maze vision and dual-thumb controls.
+        </div>
+    </div>
+
+    <!-- Top Retro HUD -->
+    <div id="top-hud">
+        <div class="hud-group">
+            <div class="hud-pill" id="hud-theme-badge">MEADOW RUINS</div>
+            <div class="hud-pill" style="color: var(--accent-gold);">RELICS: <span id="hud-relics">0/3</span></div>
+            <div class="hud-pill" style="color: var(--accent-green);">CP: <span id="hud-cp">START</span></div>
+        </div>
+        <div class="hud-group">
+            <div class="hud-pill" id="hud-timer">00:00</div>
+            <button class="hud-btn" id="btn-pad-toggle">PAD: AUTO</button>
+            <button class="hud-btn" id="btn-sfx-toggle">SFX: ON</button>
+            <button class="hud-btn" id="btn-menu-open">MENU</button>
+        </div>
+    </div>
+
+    <!-- Low-Pixel Canvas Stage -->
+    <div id="game-stage">
+        <canvas id="pixelCanvas" width="384" height="216"></canvas>
+    </div>
+
+    <!-- Mobile On-Screen Controller -->
+    <div id="mobile-gamepad">
+        <div class="dpad-zone">
+            <div class="dpad-cross">
+                <div class="pad-dir pad-up" data-key="up">▲</div>
+                <div class="pad-dir pad-left" data-key="left">◀</div>
+                <div class="pad-center"></div>
+                <div class="pad-dir pad-right" data-key="right">▶</div>
+                <div class="pad-dir pad-down" data-key="down">▼</div>
+            </div>
+        </div>
+        <div class="action-zone">
+            <button class="action-btn dash-btn" id="mob-dash">
+                <span>DASH</span>
+                <span style="font-size:6px; color:#ffd700;">[SHIFT]</span>
+            </button>
+            <button class="action-btn pulse-btn" id="mob-pulse">
+                <span>PULSE</span>
+                <span style="font-size:6px; color:#00f0ff;">[SPACE]</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Setup & Multiplayer Room Lobby Modal -->
+    <div class="retro-modal" id="lobby-modal">
+        <div class="pixel-box">
+            <div class="game-logo">PIXEL ODYSSEY: THE SHIFTING LABYRINTH</div>
+            <div class="game-tagline">Collect 3 Sacred Relics • Light Checkpoints to Survive • Escape the Sanctum</div>
+
+            <!-- Step 1: Theme Selection -->
+            <div class="sec-head">
+                <span>1. Choose World Atmosphere</span>
+                <span style="color: var(--accent-gold); font-size: 8px;">3 UNIQUE SOUNDTRACKS & HAZARDS</span>
+            </div>
+            <div class="theme-grid" id="theme-selector">
+                <div class="theme-card active" data-theme="calm">
+                    <div class="theme-swatch" style="background: linear-gradient(90deg, #2d6a4f, #74c69d, #ffd166);"></div>
+                    <div class="theme-name">CALM & PLEASANT</div>
+                    <div class="theme-desc">Sunlit Meadow Ruins • Golden pollen • Gentle flute chiptune • Thorn & boulder hazards</div>
+                </div>
+                <div class="theme-card" data-theme="dark">
+                    <div class="theme-swatch" style="background: linear-gradient(90deg, #09050d, #3b0d1e, #ff2a55);"></div>
+                    <div class="theme-name">DARK & SCARY</div>
+                    <div class="theme-desc">Abyssal Crypt • Pitch-black torchlight fog • Stalker Wraiths • Eerie heartbeat synth</div>
+                </div>
+                <div class="theme-card" data-theme="adventure">
+                    <div class="theme-swatch" style="background: linear-gradient(90deg, #0f2936, #d97706, #00f0ff);"></div>
+                    <div class="theme-name">ADVENTURE & SCARY</div>
+                    <div class="theme-desc">Cursed Temple • Lightning storms • Lava cracks & Guardians • Heroic-horror synth</div>
+                </div>
+            </div>
+
+            <!-- Step 2: Game Mode -->
+            <div class="sec-head">2. Select Mode</div>
+            <div class="mode-tabs">
+                <button class="pixel-btn active" id="tab-single">SINGLE PLAYER</button>
+                <button class="pixel-btn" id="tab-multi">MULTIPLAYER (2-6 PLAYERS)</button>
+            </div>
+
+            <!-- Single Player Options -->
+            <div id="single-panel" class="mp-box">
+                <div class="mp-controls-row" style="justify-content: space-between;">
+                    <div style="font-size: 8px; line-height: 1.6; color: var(--text-muted);">
+                        CONTROLS: <span style="color:#fff;">WASD / ARROWS</span> to Move • <span style="color:#ffd700;">SHIFT</span> Dash • <span style="color:#00f0ff;">SPACE</span> Flare Pulse
+                    </div>
+                    <input class="pixel-input" id="sp-name" maxlength="12" value="RANGER-1" placeholder="YOUR NAME" style="width: 140px;">
+                </div>
+            </div>
+
+            <!-- Multiplayer Room Key / Open / Private Panel -->
+            <div id="multi-panel" class="mp-box" style="display: none;">
+                <div class="mp-controls-row">
+                    <input class="pixel-input" id="mp-player-name" maxlength="12" value="EXPLORER" placeholder="NICKNAME" style="width: 130px;">
+                    <button class="pixel-btn active" id="btn-privacy-open" style="font-size:8px; padding:9px;">OPEN ROOM</button>
+                    <button class="pixel-btn" id="btn-privacy-private" style="font-size:8px; padding:9px;">PRIVATE ROOM</button>
+                    <button class="pixel-btn" id="btn-create-room" style="font-size:8px; padding:9px; border-color:var(--accent-green); color:var(--accent-green);">+ HOST ROOM</button>
+                </div>
+
+                <!-- Join by Room Key -->
+                <div class="mp-controls-row">
+                    <input class="pixel-input" id="join-key-input" maxlength="9" placeholder="ROOM KEY (E.G. MAZE-4X9)" style="flex:1; min-width: 170px;">
+                    <button class="pixel-btn" id="btn-join-key" style="font-size:8px; padding:9px; border-color:var(--accent-cyan); color:var(--accent-cyan);">JOIN BY KEY</button>
+                    <button class="pixel-btn" id="btn-scan-open" style="font-size:8px; padding:9px;">REFRESH OPEN ROOMS</button>
+                </div>
+
+                <!-- Active Room Key Banner -->
+                <div class="room-key-banner" id="active-room-banner">
+                    <div>
+                        <span style="color:var(--text-muted);">ROOM KEY:</span>
+                        <strong id="display-room-key" style="color:var(--accent-gold); font-size:11px;">LOCAL-LOBBY</strong>
+                        <span id="display-room-type" style="color:var(--accent-cyan); margin-left:6px;">[OPEN]</span>
+                    </div>
+                    <div style="display:flex; gap:6px;">
+                        <button class="hud-btn" id="btn-copy-key">COPY KEY</button>
+                        <button class="hud-btn" id="btn-add-bot" style="border-color:var(--accent-gold); color:var(--accent-gold);">+ ADD AI BOT</button>
+                    </div>
+                </div>
+
+                <div style="font-size: 8px; color: var(--text-muted);" id="mp-status-text">
+                    Min 2 Players • Max 6 Players. Share Room Key across devices OR click "+ ADD AI BOT" to play immediately!
+                </div>
+
+                <!-- Connected Players Roster (2-6) -->
+                <div class="roster-slots" id="mp-roster"></div>
+
+                <!-- Open Rooms Directory -->
+                <div class="sec-head" style="margin-top:10px; margin-bottom:4px; font-size:8px;">
+                    <span>PUBLIC OPEN ROOMS DIRECTORY</span>
+                    <span id="open-scan-status" style="color:var(--text-muted);">READY</span>
+                </div>
+                <div class="open-rooms-list" id="open-rooms-list">
+                    <div style="color: var(--text-muted); padding: 4px;">Click "REFRESH OPEN ROOMS" or "+ HOST ROOM" to start.</div>
+                </div>
+            </div>
+
+            <button class="pixel-btn primary" id="btn-launch-expedition">ENTER THE LABYRINTH</button>
+        </div>
+    </div>
+
+    <!-- Creative Cinematic Ending Overlay -->
+    <div id="ending-overlay">
+        <div style="text-align:center; font-size:13px; color:var(--accent-gold); margin-bottom:4px;" id="ending-headline">
+            THE SANCTUM AWAKENS — SKY OBSERVATORY RESTORED!
+        </div>
+        <div style="text-align:center; font-size:8px; color:var(--accent-cyan); margin-bottom:8px;" id="ending-sub">
+            The labyrinth walls dissolved into stardust. The Adventurers ascend together!
+        </div>
+        <div class="chronicle-grid" id="chronicle-grid"></div>
+        <div style="display:flex; gap:10px; margin-top:8px;">
+            <button class="pixel-btn primary" id="btn-play-again" style="margin-top:0; padding:10px; font-size:10px;">NEW LABYRINTH</button>
+            <button class="pixel-btn" id="btn-return-lobby" style="padding:10px; font-size:10px;">LOBBY / ROOMS</button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * PIXEL ODYSSEY: THE SHIFTING LABYRINTH
+         * Low-Pixel Retro Art Engine (384x216 internal buffer) + Mobile Landscape Gamepad
+         * + 3 Themes + Checkpoint Respawns + Room Key / Open / Private Multiplayer (2-6P) + Creative Ending
+         */
+
+        // --- 1. LOW-PIXEL ENGINE CONSTANTS ---
+        const SCREEN_W = 384; // Crisp 16:9 low-pixel resolution
+        const SCREEN_H = 216;
+        const TILE_SIZE = 16; // 16x16 pixel art tiles
+        const MAZE_COLS = 35; // Odd dimensions for procedural maze carving
+        const MAZE_ROWS = 35;
+
+        const canvas = document.getElementById('pixelCanvas');
+        const ctx = canvas.getContext('2d');
+        ctx.imageSmoothingEnabled = false;
+
+        // 6 Distinct Retro Player Palettes
+        const PLAYER_COLORS = [
+            { name: 'CYAN',   cloak: '#00f0ff', trim: '#ffffff', visor: '#0a0e17' },
+            { name: 'CRIMSON',cloak: '#ff3b5c', trim: '#ffd166', visor: '#0a0e17' },
+            { name: 'EMERALD',cloak: '#38e54d', trim: '#fef08a', visor: '#0a0e17' },
+            { name: 'GOLD',   cloak: '#ffae00', trim: '#ffffff', visor: '#0a0e17' },
+            { name: 'VIOLET', cloak: '#c084fc', trim: '#38bdf8', visor: '#0a0e17' },
+            { name: 'CORAL',  cloak: '#fb7185', trim: '#a7f3d0', visor: '#0a0e17' }
+        ];
+
+        // 3 Atmospheric Themes
+        const THEMES = {
+            calm: {
+                id: 'calm',
+                label: 'MEADOW RUINS',
+                bg: '#1b4332',
+                floorA: '#2d6a4f',
+                floorB: '#34785a',
+                wallTop: '#74c69d',
+                wallFront: '#40916c',
+                wallTrim: '#b7e4c7',
+                fogAlpha: 0.0, // Clear sunlit day
+                torchRadius: 0,
+                particleColor: '#ffe66d',
+                hazardName: 'THORN VINES',
+                portalColor: '#ffd166'
+            },
+            dark: {
+                id: 'dark',
+                label: 'ABYSSAL CRYPT',
+                bg: '#07050a',
+                floorA: '#14101c',
+                floorB: '#191424',
+                wallTop: '#4a1525',
+                wallFront: '#260a13',
+                wallTrim: '#801b36',
+                fogAlpha: 0.96, // Pitch black except torchlight
+                torchRadius: 56,
+                particleColor: '#ff4d6d',
+                hazardName: 'CRYPT SPIKES',
+                portalColor: '#ff2a55'
+            },
+            adventure: {
+                id: 'adventure',
+                label: 'CURSED TEMPLE',
+                bg: '#0b1922',
+                floorA: '#132a38',
+                floorB: '#183344',
+                wallTop: '#d97706',
+                wallFront: '#78350f',
+                wallTrim: '#fbbf24',
+                fogAlpha: 0.76, // Atmospheric twilight mist + lightning flashes
+                torchRadius: 74,
+                particleColor: '#00f0ff',
+                hazardName: 'LAVA FISSURES',
+                portalColor: '#00f0ff'
+            }
+        };
+
+        // --- 2. PROCEDURAL PIXEL ART SPRITE GENERATOR (Offscreen Pixel Canvases) ---
+        const sprites = {};
+
+        function createPixelSprite(w, h, drawFn) {
+            const c = document.createElement('canvas');
+            c.width = w;
+            c.height = h;
+            const g = c.getContext('2d');
+            g.imageSmoothingEnabled = false;
+            drawFn(g, w, h);
+            return c;
+        }
+
+        function buildSprites() {
+            // Generate 6 colored runner sprites (Idle + Walk frames)
+            sprites.runners = PLAYER_COLORS.map(pal => {
+                return [0, 1].map(frame => createPixelSprite(12, 14, (g) => {
+                    // Shadow
+                    g.fillStyle = 'rgba(0,0,0,0.45)';
+                    g.fillRect(2, 12, 8, 2);
+                    // Hooded Cloak
+                    g.fillStyle = pal.cloak;
+                    g.fillRect(3, 2, 6, 8);
+                    g.fillRect(2, 4, 8, 5);
+                    // Trim / Scarf
+                    g.fillStyle = pal.trim;
+                    g.fillRect(3, 6, 6, 1);
+                    // Glowing Eyes / Visor
+                    g.fillStyle = pal.visor;
+                    g.fillRect(4, 3, 4, 2);
+                    g.fillStyle = '#ffffff';
+                    g.fillRect(4, 3, 1, 1);
+                    g.fillRect(7, 3, 1, 1);
+                    // Animated Pixel Boots
+                    g.fillStyle = '#e2e8f0';
+                    if (frame === 0) {
+                        g.fillRect(3, 10, 2, 2);
+                        g.fillRect(7, 10, 2, 2);
+                    } else {
+                        g.fillRect(3, 9, 2, 2);
+                        g.fillRect(7, 11, 2, 2);
+                    }
+                }));
+            });
+
+            // Checkpoint Obelisk (Unlit & Lit)
+            sprites.cpOff = createPixelSprite(14, 16, (g) => {
+                g.fillStyle = '#334155';
+                g.fillRect(3, 12, 8, 3);
+                g.fillStyle = '#475569';
+                g.fillRect(5, 3, 4, 9);
+                g.fillStyle = '#1e293b';
+                g.fillRect(6, 5, 2, 3);
+            });
+
+            sprites.cpOn = createPixelSprite(14, 16, (g) => {
+                g.fillStyle = '#475569';
+                g.fillRect(3, 12, 8, 3);
+                g.fillStyle = '#94a3b8';
+                g.fillRect(5, 3, 4, 9);
+                // Glowing emerald/gold flame core
+                g.fillStyle = '#38e54d';
+                g.fillRect(5, 1, 4, 3);
+                g.fillStyle = '#fef08a';
+                g.fillRect(6, 2, 2, 4);
+            });
+
+            // Sacred Relic (Golden Chalice/Crystal)
+            sprites.relic = createPixelSprite(12, 12, (g) => {
+                g.fillStyle = '#b45309';
+                g.fillRect(4, 1, 4, 10);
+                g.fillRect(2, 3, 8, 6);
+                g.fillStyle = '#ffd700';
+                g.fillRect(4, 2, 4, 8);
+                g.fillRect(3, 4, 6, 4);
+                g.fillStyle = '#ffffff';
+                g.fillRect(4, 3, 2, 2);
+            });
+
+            // Floor Spike / Hazard Trap
+            sprites.trap = createPixelSprite(14, 14, (g) => {
+                g.fillStyle = '#1e293b';
+                g.fillRect(1, 1, 12, 12);
+                g.fillStyle = '#ef4444';
+                const pts = [[3,3],[9,3],[6,6],[3,9],[9,9]];
+                pts.forEach(([x,y]) => {
+                    g.fillRect(x, y, 2, 2);
+                    g.fillStyle = '#fca5a5';
+                    g.fillRect(x, y, 1, 1);
+                    g.fillStyle = '#ef4444';
+                });
+            });
+
+            // Patrol Wraith / Temple Guardian Monster
+            sprites.monster = createPixelSprite(14, 14, (g) => {
+                g.fillStyle = '#7f1d1d';
+                g.fillRect(3, 2, 8, 9);
+                g.fillRect(2, 4, 10, 6);
+                g.fillStyle = '#ef4444';
+                g.fillRect(4, 3, 6, 7);
+                // Glowing Menacing Eyes
+                g.fillStyle = '#fef08a';
+                g.fillRect(4, 5, 2, 2);
+                g.fillRect(8, 5, 2, 2);
+                // Tattered wisps
+                g.fillRect(3, 11, 2, 2);
+                g.fillRect(6, 10, 2, 3);
+                g.fillRect(9, 11, 2, 2);
+            });
+        }
+
+        // --- 3. RETRO CHIPTUNE WEB AUDIO ENGINE (3 Distinct Theme Soundtracks + SFX) ---
+        class RetroAudio {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+                this.bgmTimer = null;
+                this.step = 0;
+                this.currentTheme = 'calm';
+            }
+
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            }
+
+            startMusic(themeId) {
+                this.currentTheme = themeId;
+                this.stopMusic();
+                this.step = 0;
+                const tempoMs = themeId === 'calm' ? 320 : (themeId === 'dark' ? 420 : 230);
+                this.bgmTimer = setInterval(() => this.playMusicStep(), tempoMs);
+            }
+
+            stopMusic() {
+                if (this.bgmTimer) {
+                    clearInterval(this.bgmTimer);
+                    this.bgmTimer = null;
+                }
+            }
+
+            playMusicStep() {
+                if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+
+                if (this.currentTheme === 'calm') {
+                    // Pleasant pentatonic melody
+                    const notes = [523.25, 659.25, 783.99, 659.25, 880.00, 783.99, 659.25, 587.33];
+                    const freq = notes[this.step % notes.length];
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.045, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+                    osc.start(now);
+                    osc.stop(now + 0.29);
+                } else if (this.currentTheme === 'dark') {
+                    // Scary low crypt drone + heartbeat thump
+                    const notes = [65.41, 61.74, 55.00, 61.74, 49.00, 49.00, 55.00, 46.25];
+                    const freq = notes[this.step % notes.length];
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.05, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+                    osc.start(now);
+                    osc.stop(now + 0.39);
+                } else {
+                    // Adventure & Scary driving bassline
+                    const notes = [146.83, 146.83, 174.61, 164.81, 146.83, 220.00, 207.65, 196.00];
+                    const freq = notes[this.step % notes.length];
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.035, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+                    osc.start(now);
+                    osc.stop(now + 0.21);
+                }
+                this.step++;
+            }
+
+            sfx(type) {
+                if (this.muted) return;
+                try {
+                    this.init();
+                    const now = this.ctx.currentTime;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+
+                    if (type === 'checkpoint') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(440, now);
+                        osc.frequency.setValueAtTime(659.25, now + 0.08);
+                        osc.frequency.setValueAtTime(880, now + 0.16);
+                        gain.gain.setValueAtTime(0.14, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+                        osc.start(now);
+                        osc.stop(now + 0.36);
+                    } else if (type === 'relic') {
+                        osc.type = 'square';
+                        osc.frequency.setValueAtTime(587.33, now);
+                        osc.frequency.setValueAtTime(783.99, now + 0.07);
+                        osc.frequency.setValueAtTime(1174.66, now + 0.14);
+                        gain.gain.setValueAtTime(0.12, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+                        osc.start(now);
+                        osc.stop(now + 0.41);
+                    } else if (type === 'die') {
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(200, now);
+                        osc.frequency.exponentialRampToValueAtTime(45, now + 0.4);
+                        gain.gain.setValueAtTime(0.18, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+                        osc.start(now);
+                        osc.stop(now + 0.43);
+                    } else if (type === 'dash') {
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(260, now);
+                        osc.frequency.exponentialRampToValueAtTime(620, now + 0.14);
+                        gain.gain.setValueAtTime(0.11, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+                        osc.start(now);
+                        osc.stop(now + 0.16);
+                    } else if (type === 'pulse') {
+                        osc.type = 'sine';
+                        osc.frequency.setValueAtTime(880, now);
+                        osc.frequency.exponentialRampToValueAtTime(220, now + 0.45);
+                        gain.gain.setValueAtTime(0.14, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+                        osc.start(now);
+                        osc.stop(now + 0.47);
+                    } else if (type === 'victory') {
+                        const fanfare = [523.25, 659.25, 783.99, 1046.50, 783.99, 1046.50];
+                        osc.type = 'square';
+                        fanfare.forEach((f, idx) => osc.frequency.setValueAtTime(f, now + idx * 0.11));
+                        gain.gain.setValueAtTime(0.13, now);
+                        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.85);
+                        osc.start(now);
+                        osc.stop(now + 0.86);
+                    }
+                } catch (e) {}
+            }
+        }
+        const audio = new RetroAudio();
+
+        // --- 4. GAME STATE & SEEDED LABYRINTH GENERATOR ---
+        const state = {
+            phase: 'LOBBY', // 'LOBBY', 'PLAYING', 'ENDING'
+            mode: 'single', // 'single', 'multi'
+            theme: 'calm',
+            seed: 123456,
+            elapsed: 0,
+            lightningFlash: 0,
+
+            // Maze Grid: 0 = Floor, 1 = Wall
+            grid: [],
+            checkpoints: [], // { id, tx, ty, name }
+            relics: [],      // { id, tx, ty }
+            traps: [],       // { tx, ty, phase }
+            monsters: [],    // { x, y, tx, ty, dirX, dirY }
+            sanctum: { tx: 17, ty: 17 },
+            particles: [],
+            fireworks: [],
+
+            // Players (1 in Single, 2-6 in Multiplayer)
+            localPlayerId: 'local-0',
+            players: [],
+
+            // Camera (Smooth pixel-snapped tracking)
+            camX: 0,
+            camY: 0,
+
+            // Mobile Pad Mode: 'AUTO', 'ON', 'OFF'
+            padMode: 'AUTO'
+        };
+
+        function mulberry32(a) {
+            return function() {
+                let t = a += 0x6D2B79F5;
+                t = Math.imul(t ^ t >>> 15, t | 1);
+                t ^= t + Math.imul(t ^ t >>> 7, t | 61);
+                return ((t ^ t >>> 14) >>> 0) / 4294967296;
+            };
+        }
+
+        function generateWorld(seed) {
+            const rng = mulberry32(seed);
+            const cols = MAZE_COLS;
+            const rows = MAZE_ROWS;
+            const grid = Array.from({ length: rows }, () => Array(cols).fill(1));
+
+            // Iterative Recursive Backtracker on odd coordinates
+            function carve(sx, sy) {
+                const stack = [[sx, sy]];
+                grid[sy][sx] = 0;
+                const dirs = [[0, -2], [2, 0], [0, 2], [-2, 0]];
+
+                while (stack.length > 0) {
+                    const [cx, cy] = stack[stack.length - 1];
+                    const neighbors = [];
+                    for (const [dx, dy] of dirs) {
+                        const nx = cx + dx;
+                        const ny = cy + dy;
+                        if (nx > 0 && nx < cols - 1 && ny > 0 && ny < rows - 1 && grid[ny][nx] === 1) {
+                            neighbors.push([nx, ny, cx + dx / 2, cy + dy / 2]);
+                        }
+                    }
+                    if (neighbors.length > 0) {
+                        const [nx, ny, mx, my] = neighbors[Math.floor(rng() * neighbors.length)];
+                        grid[my][mx] = 0;
+                        grid[ny][nx] = 0;
+                        stack.push([nx, ny]);
+                    } else {
+                        stack.pop();
+                    }
+                }
+            }
+
+            carve(1, 1);
+
+            // Braid 15% of dead-ends so players have tactical alternate routes
+            for (let y = 2; y < rows - 2; y += 2) {
+                for (let x = 2; x < cols - 2; x += 2) {
+                    if (grid[y][x] === 1 && rng() < 0.16) {
+                        grid[y][x] = 0;
+                    }
+                }
+            }
+
+            // Carve Central Sanctum Room (3x3) at center
+            const cx = Math.floor(cols / 2);
+            const cy = Math.floor(rows / 2);
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    grid[cy + dy][cx + dx] = 0;
+                }
+            }
+            state.sanctum = { tx: cx, ty: cy };
+
+            // 6 Perimeter Spawn Coordinates (also carved clear)
+            const spawnTiles = [
+                { tx: 1, ty: 1 },
+                { tx: cols - 2, ty: rows - 2 },
+                { tx: cols - 2, ty: 1 },
+                { tx: 1, ty: rows - 2 },
+                { tx: cx, ty: 1 },
+                { tx: cx, ty: rows - 2 }
+            ];
+            spawnTiles.forEach(s => { grid[s.ty][s.tx] = 0; });
+
+            // Collect all open floor tiles away from spawns & sanctum
+            const openFloors = [];
+            for (let y = 1; y < rows - 1; y++) {
+                for (let x = 1; x < cols - 1; x++) {
+                    if (grid[y][x] === 0) {
+                        const nearSpawn = spawnTiles.some(s => Math.hypot(s.tx - x, s.ty - y) < 3);
+                        const nearSanctum = Math.hypot(cx - x, cy - y) < 3;
+                        if (!nearSpawn && !nearSanctum) {
+                            openFloors.push({ tx: x, ty: y });
+                        }
+                    }
+                }
+            }
+
+            // Shuffle openFloors deterministically
+            for (let i = openFloors.length - 1; i > 0; i--) {
+                const j = Math.floor(rng() * (i + 1));
+                [openFloors[i], openFloors[j]] = [openFloors[j], openFloors[i]];
+            }
+
+            // Place 6 Checkpoint Shrines distributed across quadrants
+            const cpNames = ['NORTH SHRINE', 'EAST ALTAR', 'WEST OBELISK', 'SOUTH BEACON', 'INNER SEAL', 'SUNKEN GATE'];
+            state.checkpoints = [];
+            for (const tile of openFloors) {
+                if (state.checkpoints.length >= 6) break;
+                const farEnough = state.checkpoints.every(c => Math.hypot(c.tx - tile.tx, c.ty - tile.ty) >= 7);
+                if (farEnough) {
+                    state.checkpoints.push({
+                        id: state.checkpoints.length,
+                        tx: tile.tx,
+                        ty: tile.ty,
+                        name: cpNames[state.checkpoints.length]
+                    });
+                }
+            }
+
+            // Place 3 Sacred Relics (plus 2 extra decoys so multiplayer runners can compete fairly)
+            state.relics = [];
+            for (const tile of openFloors) {
+                if (state.relics.length >= 5) break;
+                const onCp = state.checkpoints.some(c => c.tx === tile.tx && c.ty === tile.ty);
+                const farEnough = state.relics.every(r => Math.hypot(r.tx - tile.tx, r.ty - tile.ty) >= 6);
+                if (!onCp && farEnough) {
+                    state.relics.push({
+                        id: state.relics.length,
+                        tx: tile.tx,
+                        ty: tile.ty
+                    });
+                }
+            }
+
+            // Place Floor Traps (Spikes / Lava / Thorns)
+            state.traps = [];
+            const trapCount = state.theme === 'calm' ? 14 : (state.theme === 'adventure' ? 24 : 28);
+            for (const tile of openFloors) {
+                if (state.traps.length >= trapCount) break;
+                const occupied = state.checkpoints.some(c => c.tx === tile.tx && c.ty === tile.ty) ||
+                                 state.relics.some(r => r.tx === tile.tx && r.ty === tile.ty);
+                if (!occupied && rng() < 0.12) {
+                    state.traps.push({
+                        tx: tile.tx,
+                        ty: tile.ty,
+                        phase: rng() * Math.PI * 2
+                    });
+                }
+            }
+
+            // Place Patrol Monsters (Wraiths / Guardians)
+            state.monsters = [];
+            const monsterCount = state.theme === 'calm' ? 2 : (state.theme === 'dark' ? 6 : 8);
+            for (let i = 0; i < monsterCount && i < openFloors.length; i++) {
+                const t = openFloors[openFloors.length - 1 - i];
+                state.monsters.push({
+                    x: t.tx * TILE_SIZE + 8,
+                    y: t.ty * TILE_SIZE + 8,
+                    dirX: rng() < 0.5 ? 1 : 0,
+                    dirY: 0,
+                    speed: state.theme === 'dark' ? 24 : 28
+                });
+                if (state.monsters[i].dirX === 0) state.monsters[i].dirY = 1;
+            }
+
+            state.grid = grid;
+            return spawnTiles;
+        }
+
+        // --- 5. MULTIPLAYER ROOM KEY, OPEN & PRIVATE LOBBY SYSTEM (PeerJS + AI Bots) ---
+        class RoomNetwork {
+            constructor() {
+                this.peer = null;
+                this.hostConn = null;
+                this.clientConns = []; // Host tracks connected clients
+                this.beaconPeer = null; // Registers Open Room in public directory
+                this.isHost = true;
+                this.roomKey = '';
+                this.privacy = 'OPEN'; // 'OPEN' or 'PRIVATE'
+                this.members = []; // { id, name, colorIdx, isBot, ready }
+            }
+
+            generateKey() {
+                const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+                let code = 'MAZE-';
+                for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+                return code;
+            }
+
+            cleanup() {
+                if (this.peer) { try { this.peer.destroy(); } catch (e) {} this.peer = null; }
+                if (this.beaconPeer) { try { this.beaconPeer.destroy(); } catch (e) {} this.beaconPeer = null; }
+                this.clientConns = [];
+                this.hostConn = null;
+            }
+
+            hostRoom(playerName, privacy) {
+                this.cleanup();
+                this.isHost = true;
+                this.privacy = privacy;
+                this.roomKey = this.generateKey();
+                this.members = [{
+                    id: 'host-0',
+                    name: playerName || 'HOST',
+                    colorIdx: 0,
+                    isBot: false
+                }];
+                state.localPlayerId = 'host-0';
+
+                updateLobbyUI();
+                setStatus(`Initializing ${privacy} Room ${this.roomKey}...`);
+
+                try {
+                    this.peer = new Peer('PIXELODY-' + this.roomKey);
+                    this.peer.on('open', () => {
+                        setStatus(`${privacy} Room Ready! Share Key: ${this.roomKey} (2-6 Players)`);
+                        if (privacy === 'OPEN') this.claimPublicBeacon();
+                    });
+
+                    this.peer.on('connection', (conn) => {
+                        conn.on('open', () => {
+                            if (this.members.length >= 6) {
+                                conn.send({ type: 'ERROR', msg: 'Room is full (Max 6 Players).' });
+                                setTimeout(() => conn.close(), 300);
+                                return;
+                            }
+                            this.clientConns.push(conn);
+                        });
+
+                        conn.on('data', (data) => this.handleHostMessage(conn, data));
+                        conn.on('close', () => {
+                            this.clientConns = this.clientConns.filter(c => c !== conn);
+                            this.members = this.members.filter(m => m.connId !== conn.peer);
+                            this.broadcastLobby();
+                        });
+                    });
+
+                    this.peer.on('error', () => {
+                        setStatus(`Offline/Local Mode Active (${this.roomKey}). Add AI Bots or share on same network.`);
+                    });
+                } catch (e) {
+                    setStatus(`Local Room ${this.roomKey} Ready. Add AI Bots to start!`);
+                }
+            }
+
+            // Registers Open Rooms onto slots PIXELODY-OPEN-1..5 so anyone scanning sees it
+            claimPublicBeacon(slot = 1) {
+                if (slot > 5 || this.privacy !== 'OPEN' || !this.isHost) return;
+                const beaconId = `PIXELODY-OPEN-${slot}`;
+                const bPeer = new Peer(beaconId);
+                bPeer.on('open', () => {
+                    this.beaconPeer = bPeer;
+                    bPeer.on('connection', (c) => {
+                        c.on('open', () => {
+                            c.send({
+                                type: 'BEACON_INFO',
+                                roomKey: this.roomKey,
+                                hostName: this.members[0]?.name || 'HOST',
+                                theme: state.theme,
+                                count: this.members.length
+                            });
+                            setTimeout(() => c.close(), 400);
+                        });
+                    });
+                });
+                bPeer.on('error', () => {
+                    try { bPeer.destroy(); } catch (e) {}
+                    this.claimPublicBeacon(slot + 1);
+                });
+            }
+
+            joinRoom(rawKey, playerName) {
+                const cleanKey = rawKey.trim().toUpperCase();
+                if (!cleanKey) {
+                    setStatus('Please enter a valid Room Key (e.g. MAZE-7K9P).');
+                    return;
+                }
+                this.cleanup();
+                this.isHost = false;
+                this.roomKey = cleanKey;
+                setStatus(`Connecting to Room ${cleanKey}...`);
+
+                try {
+                    this.peer = new Peer();
+                    this.peer.on('open', (myId) => {
+                        state.localPlayerId = myId;
+                        const conn = this.peer.connect('PIXELODY-' + cleanKey, { reliable: true });
+                        this.hostConn = conn;
+
+                        conn.on('open', () => {
+                            conn.send({ type: 'JOIN', id: myId, name: playerName || 'RUNNER' });
+                            setStatus(`Connected to ${cleanKey}! Waiting for Host to launch...`);
+                        });
+
+                        conn.on('data', (data) => this.handleClientMessage(data));
+                        conn.on('close', () => {
+                            setStatus('Disconnected from Host.');
+                        });
+                    });
+
+                    this.peer.on('error', () => {
+                        setStatus(`Could not find room "${cleanKey}". Check the Room Key or Host your own!`);
+                    });
+                } catch (e) {
+                    setStatus('Connection error. Try hosting a room.');
+                }
+            }
+
+            scanOpenRooms() {
+                const listEl = document.getElementById('open-rooms-list');
+                const statusEl = document.getElementById('open-scan-status');
+                statusEl.textContent = 'SCANNING...';
+                listEl.innerHTML = '<div style="color:var(--accent-cyan); padding:4px;">Scanning public frequencies 1-5...</div>';
+
+                const found = [];
+                let completed = 0;
+                const scanner = new Peer();
+
+                scanner.on('open', () => {
+                    for (let slot = 1; slot <= 5; slot++) {
+                        const c = scanner.connect(`PIXELODY-OPEN-${slot}`);
+                        const timeout = setTimeout(() => {
+                            completed++;
+                            if (completed === 5) finalizeScan();
+                        }, 1400);
+
+                        c.on('data', (info) => {
+                            clearTimeout(timeout);
+                            if (info && info.type === 'BEACON_INFO') found.push(info);
+                            c.close();
+                            completed++;
+                            if (completed === 5) finalizeScan();
+                        });
+                        c.on('error', () => {
+                            clearTimeout(timeout);
+                            completed++;
+                            if (completed === 5) finalizeScan();
+                        });
+                    }
+                });
+
+                const finalizeScan = () => {
+                    try { scanner.destroy(); } catch (e) {}
+                    statusEl.textContent = `${found.length} FOUND`;
+                    if (found.length === 0) {
+                        listEl.innerHTML = '<div style="color:var(--text-muted); padding:4px;">No external open rooms online right now. Click "+ HOST ROOM" to create one!</div>';
+                        return;
+                    }
+                    listEl.innerHTML = '';
+                    found.forEach(room => {
+                        const row = document.createElement('div');
+                        row.className = 'open-room-row';
+                        row.innerHTML = `
+                            <span><strong style="color:var(--accent-gold);">${room.roomKey}</strong> • HOST: ${escapeHtml(room.hostName)} • ${room.theme.toUpperCase()} (${room.count}/6)</span>
+                            <button class="hud-btn" style="border-color:var(--accent-green); color:var(--accent-green);">JOIN</button>
+                        `;
+                        row.querySelector('button').onclick = () => {
+                            const nick = document.getElementById('mp-player-name').value.trim() || 'RUNNER';
+                            this.joinRoom(room.roomKey, nick);
+                        };
+                        listEl.appendChild(row);
+                    });
+                };
+            }
+
+            addBot() {
+                if (!this.isHost) return;
+                if (this.members.length >= 6) {
+                    setStatus('Maximum 6 players reached!');
+                    return;
+                }
+                const botNum = this.members.length + 1;
+                const botNames = ['BOT-NOVA', 'BOT-KAI', 'BOT-ZED', 'BOT-LYRA', 'BOT-ORION'];
+                this.members.push({
+                    id: 'bot-' + Date.now() + '-' + botNum,
+                    name: botNames[(botNum - 2) % botNames.length],
+                    colorIdx: this.members.length % 6,
+                    isBot: true
+                });
+                this.broadcastLobby();
+            }
+
+            handleHostMessage(conn, data) {
+                if (data.type === 'JOIN') {
+                    // Replace a bot if full, else append
+                    if (this.members.length >= 6) {
+                        const botIdx = this.members.findIndex(m => m.isBot);
+                        if (botIdx !== -1) this.members.splice(botIdx, 1);
+                    }
+                    if (this.members.length < 6) {
+                        this.members.push({
+                            id: data.id,
+                            connId: conn.peer,
+                            name: data.name.slice(0, 12),
+                            colorIdx: this.members.length % 6,
+                            isBot: false
+                        });
+                        this.broadcastLobby();
+                    }
+                } else if (data.type === 'PLAYER_SYNC') {
+                    const p = state.players.find(pl => pl.id === data.id);
+                    if (p) {
+                        p.x = data.x;
+                        p.y = data.y;
+                        p.relics = data.relics;
+                        p.cpIndex = data.cpIndex;
+                        p.deaths = data.deaths;
+                        p.finished = data.finished;
+                        p.finishTime = data.finishTime;
+                        p.pulseTimer = data.pulseTimer;
+                    }
+                }
+            }
+
+            handleClientMessage(data) {
+                if (data.type === 'LOBBY_SYNC') {
+                    this.members = data.members;
+                    state.theme = data.theme;
+                    syncThemeUI();
+                    updateLobbyUI();
+                } else if (data.type === 'START_MATCH') {
+                    state.theme = data.theme;
+                    state.seed = data.seed;
+                    this.members = data.members;
+                    beginMatchFromNetwork();
+                } else if (data.type === 'WORLD_STATE') {
+                    data.players.forEach(remote => {
+                        if (remote.id === state.localPlayerId) return;
+                        const localObj = state.players.find(p => p.id === remote.id);
+                        if (localObj) Object.assign(localObj, remote);
+                    });
+                    if (data.phase === 'ENDING' && state.phase !== 'ENDING') {
+                        triggerCreativeEnding();
+                    }
+                } else if (data.type === 'ERROR') {
+                    setStatus(data.msg);
+                }
+            }
+
+            broadcastLobby() {
+                // Re-index colors cleanly
+                this.members.forEach((m, idx) => m.colorIdx = idx % 6);
+                updateLobbyUI();
+                const payload = {
+                    type: 'LOBBY_SYNC',
+                    members: this.members,
+                    theme: state.theme
+                };
+                this.clientConns.forEach(c => { if (c.open) c.send(payload); });
+            }
+
+            broadcastStart(seed) {
+                const payload = {
+                    type: 'START_MATCH',
+                    theme: state.theme,
+                    seed,
+                    members: this.members
+                };
+                this.clientConns.forEach(c => { if (c.open) c.send(payload); });
+            }
+
+            syncGameplay() {
+                if (state.mode !== 'multi') return;
+                const me = state.players.find(p => p.id === state.localPlayerId);
+                if (!me) return;
+
+                if (this.isHost) {
+                    const payload = {
+                        type: 'WORLD_STATE',
+                        phase: state.phase,
+                        players: state.players.map(p => ({
+                            id: p.id, x: p.x, y: p.y, relics: p.relics,
+                            cpIndex: p.cpIndex, deaths: p.deaths,
+                            finished: p.finished, finishTime: p.finishTime,
+                            pulseTimer: p.pulseTimer
+                        }))
+                    };
+                    this.clientConns.forEach(c => { if (c.open) c.send(payload); });
+                } else if (this.hostConn && this.hostConn.open) {
+                    this.hostConn.send({
+                        type: 'PLAYER_SYNC',
+                        id: me.id, x: me.x, y: me.y, relics: me.relics,
+                        cpIndex: me.cpIndex, deaths: me.deaths,
+                        finished: me.finished, finishTime: me.finishTime,
+                        pulseTimer: me.pulseTimer
+                    });
+                }
+            }
+        }
+        const net = new RoomNetwork();
+
+        // --- 6. MATCH INITIALIZATION & CHECKPOINT RESPAWN SYSTEM ---
+        function startExpedition() {
+            audio.init();
+            attemptLandscapeLock();
+
+            if (state.mode === 'single') {
+                const name = document.getElementById('sp-name').value.trim() || 'RANGER-1';
+                state.seed = Math.floor(Math.random() * 999999);
+                state.localPlayerId = 'sp-0';
+                net.members = [{ id: 'sp-0', name, colorIdx: 0, isBot: false }];
+                beginMatchFromNetwork();
+            } else {
+                if (!net.isHost) {
+                    setStatus('Waiting for the Room Host to click ENTER THE LABYRINTH...');
+                    return;
+                }
+                // Enforce minimum 2 players (auto-fill 1 AI bot if host is solo)
+                if (net.members.length < 2) {
+                    net.addBot();
+                }
+                state.seed = Math.floor(Math.random() * 999999);
+                net.broadcastStart(state.seed);
+                beginMatchFromNetwork();
+            }
+        }
+
+        function beginMatchFromNetwork() {
+            const spawns = generateWorld(state.seed);
+            const themeObj = THEMES[state.theme];
+
+            state.players = net.members.map((m, idx) => {
+                const sp = spawns[idx % spawns.length];
+                return {
+                    id: m.id,
+                    name: m.name,
+                    colorIdx: m.colorIdx,
+                    isBot: m.isBot,
+                    x: sp.tx * TILE_SIZE + 8,
+                    y: sp.ty * TILE_SIZE + 8,
+                    // Checkpoint Respawn Coordinates (Starts at Spawn Courtyard)
+                    cpX: sp.tx * TILE_SIZE + 8,
+                    cpY: sp.ty * TILE_SIZE + 8,
+                    cpIndex: -1,
+                    cpLabel: 'SPAWN',
+                    collectedRelicIds: [],
+                    relics: 0,
+                    deaths: 0,
+                    invulnTimer: 1.5,
+                    dashTimer: 0,
+                    dashCooldown: 0,
+                    pulseTimer: 0,
+                    pulseCooldown: 0,
+                    walkFrame: 0,
+                    walkAccum: 0,
+                    finished: false,
+                    finishTime: null,
+                    botTarget: null
+                };
+            });
+
+            state.elapsed = 0;
+            state.particles = [];
+            state.fireworks = [];
+            state.phase = 'PLAYING';
+
+            document.getElementById('lobby-modal').classList.add('hidden');
+            document.getElementById('ending-overlay').style.display = 'none';
+            document.getElementById('hud-theme-badge').textContent = themeObj.label;
+
+            const me = getLocalPlayer();
+            if (me) {
+                state.camX = me.x - SCREEN_W / 2;
+                state.camY = me.y - SCREEN_H / 2;
+            }
+
+            updateMobileGamepadVisibility();
+            audio.startMusic(state.theme);
+        }
+
+        function getLocalPlayer() {
+            return state.players.find(p => p.id === state.localPlayerId) || state.players[0];
+        }
+
+        function respawnAtCheckpoint(player) {
+            if (player.invulnTimer > 0) return;
+            player.deaths++;
+            if (player.id === state.localPlayerId) audio.sfx('die');
+
+            // Spawn pixel burst at death site
+            spawnPixelBurst(player.x, player.y, '#ff3b5c', 18);
+
+            // Teleport directly to last crossed Checkpoint Shrine!
+            player.x = player.cpX;
+            player.y = player.cpY;
+            player.invulnTimer = 2.0; // 2 seconds safe shield upon respawn
+            player.dashTimer = 0;
+
+            // Arrival spark at checkpoint
+            spawnPixelBurst(player.x, player.y, '#38e54d', 14);
+        }
+
+        function spawnPixelBurst(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 15 + Math.random() * 55;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    life: 0.4 + Math.random() * 0.4,
+                    color
+                });
+            }
+        }
+
+        // --- 7. INPUT HANDLING (KEYBOARD + MOBILE LANDSCAPE GAMEPAD) ---
+        const input = { up: false, down: false, left: false, right: false };
+
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) {
+                if (state.phase === 'PLAYING') e.preventDefault();
+            }
+            if (e.code === 'KeyW' || e.code === 'ArrowUp') input.up = true;
+            if (e.code === 'KeyS' || e.code === 'ArrowDown') input.down = true;
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = true;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = true;
+
+            if (state.phase === 'PLAYING') {
+                if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerLocalDash();
+                if (e.code === 'Space') triggerLocalPulse();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            if (e.code === 'KeyW' || e.code === 'ArrowUp') input.up = false;
+            if (e.code === 'KeyS' || e.code === 'ArrowDown') input.down = false;
+            if (e.code === 'KeyA' || e.code === 'ArrowLeft') input.left = false;
+            if (e.code === 'KeyD' || e.code === 'ArrowRight') input.right = false;
+        });
+
+        function triggerLocalDash() {
+            const me = getLocalPlayer();
+            if (!me || me.dashCooldown > 0 || me.finished) return;
+            me.dashTimer = 0.35;
+            me.dashCooldown = 2.4;
+            me.invulnTimer = Math.max(me.invulnTimer, 0.4);
+            audio.sfx('dash');
+            spawnPixelBurst(me.x, me.y, '#ffd700', 10);
+        }
+
+        function triggerLocalPulse() {
+            const me = getLocalPlayer();
+            if (!me || me.pulseCooldown > 0 || me.finished) return;
+            me.pulseTimer = 3.2;
+            me.pulseCooldown = 5.0;
+            audio.sfx('pulse');
+            spawnPixelBurst(me.x, me.y, '#00f0ff', 16);
+        }
+
+        // Bind Mobile D-Pad & Action Buttons
+        document.querySelectorAll('.pad-dir').forEach(btn => {
+            const dir = btn.dataset.key;
+            const press = (e) => {
+                e.preventDefault();
+                input[dir] = true;
+                btn.classList.add('pressed');
+            };
+            const release = (e) => {
+                e.preventDefault();
+                input[dir] = false;
+                btn.classList.remove('pressed');
+            };
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+        });
+
+        document.getElementById('mob-dash').addEventListener('touchstart', (e) => { e.preventDefault(); triggerLocalDash(); }, { passive: false });
+        document.getElementById('mob-dash').addEventListener('mousedown', triggerLocalDash);
+        document.getElementById('mob-pulse').addEventListener('touchstart', (e) => { e.preventDefault(); triggerLocalPulse(); }, { passive: false });
+        document.getElementById('mob-pulse').addEventListener('mousedown', triggerLocalPulse);
+
+        function isMobileDevice() {
+            return ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || (window.innerWidth <= 900);
+        }
+
+        function updateMobileGamepadVisibility() {
+            const pad = document.getElementById('mobile-gamepad');
+            const show = state.phase === 'PLAYING' && (
+                state.padMode === 'ON' || (state.padMode === 'AUTO' && isMobileDevice())
+            );
+            pad.classList.toggle('active', show);
+        }
+
+        function attemptLandscapeLock() {
+            try {
+                if (isMobileDevice() && document.documentElement.requestFullscreen && !document.fullscreenElement) {
+                    document.documentElement.requestFullscreen().catch(() => {});
+                }
+                if (screen.orientation && screen.orientation.lock) {
+                    screen.orientation.lock('landscape').catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        // --- 8. TILE COLLISION & GAMEPLAY SIMULATION ---
+        function canMoveTo(nx, ny) {
+            const r = 4.5; // Pixel collision box half-width
+            const corners = [
+                [nx - r, ny - r],
+                [nx + r, ny - r],
+                [nx - r, ny + r],
+                [nx + r, ny + r]
+            ];
+            for (const [cx, cy] of corners) {
+                const tx = Math.floor(cx / TILE_SIZE);
+                const ty = Math.floor(cy / TILE_SIZE);
+                if (tx < 0 || tx >= MAZE_COLS || ty < 0 || ty >= MAZE_ROWS) return false;
+                if (state.grid[ty][tx] === 1) return false;
+            }
+            return true;
+        }
+
+        function moveEntityWithSlide(ent, dx, dy) {
+            if (canMoveTo(ent.x + dx, ent.y)) ent.x += dx;
+            if (canMoveTo(ent.x, ent.y + dy)) ent.y += dy;
+        }
+
+        let netSyncAccum = 0;
+
+        function update(dt) {
+            if (state.phase === 'ENDING') {
+                updateEndingAnimation(dt);
+                return;
+            }
+            if (state.phase !== 'PLAYING') return;
+
+            state.elapsed += dt;
+
+            // Theme atmospheric ambient particles & lightning
+            if (Math.random() < 0.35) {
+                const me = getLocalPlayer();
+                if (me) {
+                    state.particles.push({
+                        x: me.x + (Math.random() - 0.5) * SCREEN_W,
+                        y: me.y + (Math.random() - 0.5) * SCREEN_H,
+                        vx: (Math.random() - 0.5) * 10,
+                        vy: -6 - Math.random() * 8,
+                        life: 1.4,
+                        color: THEMES[state.theme].particleColor
+                    });
+                }
+            }
+
+            if (state.theme === 'adventure') {
+                if (state.lightningFlash > 0) state.lightningFlash = Math.max(0, state.lightningFlash - dt * 2.5);
+                else if (Math.random() < dt * 0.14) state.lightningFlash = 0.85;
+            }
+
+            // Update Particles
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const pt = state.particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) state.particles.splice(i, 1);
+            }
+
+            // Update Patrol Monsters (Host or Single Player simulates)
+            if (state.mode === 'single' || net.isHost) {
+                for (const m of state.monsters) {
+                    const nx = m.x + m.dirX * m.speed * dt;
+                    const ny = m.y + m.dirY * m.speed * dt;
+                    if (canMoveTo(nx, ny) && Math.random() > 0.015) {
+                        m.x = nx;
+                        m.y = ny;
+                    } else {
+                        const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+                        const pick = dirs[Math.floor(Math.random() * dirs.length)];
+                        m.dirX = pick[0];
+                        m.dirY = pick[1];
+                    }
+                }
+            }
+
+            // Update Players
+            for (const p of state.players) {
+                if (p.invulnTimer > 0) p.invulnTimer = Math.max(0, p.invulnTimer - dt);
+                if (p.dashTimer > 0) p.dashTimer = Math.max(0, p.dashTimer - dt);
+                if (p.dashCooldown > 0) p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+                if (p.pulseTimer > 0) p.pulseTimer = Math.max(0, p.pulseTimer - dt);
+                if (p.pulseCooldown > 0) p.pulseCooldown = Math.max(0, p.pulseCooldown - dt);
+
+                if (p.finished) continue;
+
+                // Local Human Movement
+                if (p.id === state.localPlayerId) {
+                    let vx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+                    let vy = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+                    if (vx !== 0 || vy !== 0) {
+                        const len = Math.hypot(vx, vy);
+                        vx /= len;
+                        vy /= len;
+                        const spd = p.dashTimer > 0 ? 115 : 64;
+                        moveEntityWithSlide(p, vx * spd * dt, vy * spd * dt);
+                        p.walkAccum += dt * 10;
+                        p.walkFrame = Math.floor(p.walkAccum) % 2;
+                    }
+                }
+                // AI Adventurer Bot Movement (Host simulates bots in Multiplayer)
+                else if (p.isBot && net.isHost) {
+                    updateBotAI(p, dt);
+                }
+
+                // Check Interactions for Local Player & Bots
+                if (p.id === state.localPlayerId || (p.isBot && net.isHost)) {
+                    const tx = Math.floor(p.x / TILE_SIZE);
+                    const ty = Math.floor(p.y / TILE_SIZE);
+
+                    // 1. Checkpoint Shrine Activation
+                    for (const cp of state.checkpoints) {
+                        if (cp.tx === tx && cp.ty === ty && p.cpIndex !== cp.id) {
+                            p.cpIndex = cp.id;
+                            p.cpX = cp.tx * TILE_SIZE + 8;
+                            p.cpY = cp.ty * TILE_SIZE + 8;
+                            p.cpLabel = cp.name;
+                            if (p.id === state.localPlayerId) {
+                                audio.sfx('checkpoint');
+                                document.getElementById('hud-cp').textContent = cp.name;
+                            }
+                            spawnPixelBurst(p.x, p.y, '#38e54d', 14);
+                        }
+                    }
+
+                    // 2. Sacred Relic Collection
+                    if (p.relics < 3) {
+                        for (const rel of state.relics) {
+                            if (rel.tx === tx && rel.ty === ty && !p.collectedRelicIds.includes(rel.id)) {
+                                p.collectedRelicIds.push(rel.id);
+                                p.relics++;
+                                if (p.id === state.localPlayerId) {
+                                    audio.sfx('relic');
+                                    document.getElementById('hud-relics').textContent = `${p.relics}/3`;
+                                }
+                                spawnPixelBurst(p.x, p.y, '#ffd700', 18);
+                            }
+                        }
+                    }
+
+                    // 3. Floor Trap Hazard Check
+                    for (const tr of state.traps) {
+                        const active = Math.sin(state.elapsed * 2.5 + tr.phase) > -0.2;
+                        if (active && tr.tx === tx && tr.ty === ty && p.dashTimer <= 0) {
+                            respawnAtCheckpoint(p);
+                            break;
+                        }
+                    }
+
+                    // 4. Monster Collision Check
+                    for (const m of state.monsters) {
+                        if (Math.hypot(p.x - m.x, p.y - m.y) < 10 && p.dashTimer <= 0) {
+                            respawnAtCheckpoint(p);
+                            break;
+                        }
+                    }
+
+                    // 5. Final Sanctum Gate Escape (Requires 3 Relics)
+                    if (p.relics >= 3 && Math.hypot(tx - state.sanctum.tx, ty - state.sanctum.ty) <= 1.2) {
+                        p.finished = true;
+                        p.finishTime = state.elapsed;
+                        if (p.id === state.localPlayerId || state.mode === 'single') {
+                            triggerCreativeEnding();
+                            return;
+                        }
+                    }
+                }
+            }
+
+            // Smooth Camera Follow on Local Player
+            const me = getLocalPlayer();
+            if (me) {
+                const targetX = me.x - SCREEN_W / 2;
+                const targetY = me.y - SCREEN_H / 2;
+                state.camX += (targetX - state.camX) * Math.min(1, dt * 10);
+                state.camY += (targetY - state.camY) * Math.min(1, dt * 10);
+            }
+
+            // Update HUD Clock
+            const mins = Math.floor(state.elapsed / 60);
+            const secs = Math.floor(state.elapsed % 60);
+            document.getElementById('hud-timer').textContent =
+                `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+            // Network Sync Tick (15Hz)
+            netSyncAccum += dt;
+            if (netSyncAccum >= 0.066) {
+                netSyncAccum = 0;
+                net.syncGameplay();
+            }
+        }
+
+        function updateBotAI(bot, dt) {
+            if (!bot.botDir || Math.random() < dt * 1.4) {
+                const dirs = [[1,0],[-1,0],[0,1],[0,-1]];
+                bot.botDir = dirs[Math.floor(Math.random() * dirs.length)];
+            }
+            const [dx, dy] = bot.botDir;
+            const prevX = bot.x, prevY = bot.y;
+            moveEntityWithSlide(bot, dx * 56 * dt, dy * 56 * dt);
+            if (Math.hypot(bot.x - prevX, bot.y - prevY) < 0.2) {
+                bot.botDir = null;
+            }
+            bot.walkAccum += dt * 9;
+            bot.walkFrame = Math.floor(bot.walkAccum) % 2;
+        }
+
+        // --- 9. CREATIVE PIXEL ART CINEMATIC ENDING ---
+        function triggerCreativeEnding() {
+            state.phase = 'ENDING';
+            state.endingTimer = 0;
+            audio.stopMusic();
+            audio.sfx('victory');
+            updateMobileGamepadVisibility();
+            net.syncGameplay();
+
+            // Populate Adventurer's Chronicle RPG Scroll
+            const grid = document.getElementById('chronicle-grid');
+            grid.innerHTML = '';
+
+            const sorted = [...state.players].sort((a, b) => {
+                if (a.finished !== b.finished) return a.finished ? -1 : 1;
+                if (b.relics !== a.relics) return b.relics - a.relics;
+                return a.deaths - b.deaths;
+            });
+
+            sorted.forEach((p, idx) => {
+                const pal = PLAYER_COLORS[p.colorIdx];
+                let title = 'LABYRINTH SURVIVOR';
+                if (idx === 0) title = 'ASCENDED CHAMPION';
+                else if (p.deaths === 0) title = 'UNTOUCHABLE PHANTOM';
+                else if (p.deaths >= 4) title = 'UNBREAKABLE PHOENIX';
+                else if (p.relics >= 2) title = 'RELIC SEEKER';
+
+                const card = document.createElement('div');
+                card.className = 'chronicle-card';
+                card.style.borderColor = pal.cloak;
+                card.innerHTML = `
+                    <div style="color:${pal.cloak}; margin-bottom:4px;">#${idx + 1} ${escapeHtml(p.name)}</div>
+                    <div style="color:#ffd700; margin-bottom:3px;">"${title}"</div>
+                    <div style="color:#94a3b8;">RELICS: ${p.relics}/3 • RESPAWNS: ${p.deaths}</div>
+                `;
+                grid.appendChild(card);
+            });
+
+            document.getElementById('ending-overlay').style.display = 'block';
+        }
+
+        function updateEndingAnimation(dt) {
+            state.endingTimer += dt;
+            // Launch pixel fireworks continuously
+            if (Math.random() < dt * 4.5) {
+                const fx = 40 + Math.random() * (SCREEN_W - 80);
+                const fy = 20 + Math.random() * 85;
+                const colors = ['#ffd700', '#00f0ff', '#ff3b5c', '#38e54d', '#c084fc'];
+                const col = colors[Math.floor(Math.random() * colors.length)];
+                for (let i = 0; i < 24; i++) {
+                    const a = (i / 24) * Math.PI * 2;
+                    const s = 18 + Math.random() * 38;
+                    state.fireworks.push({
+                        x: fx, y: fy,
+                        vx: Math.cos(a) * s,
+                        vy: Math.sin(a) * s,
+                        life: 0.9 + Math.random() * 0.5,
+                        color: col
+                    });
+                }
+            }
+
+            for (let i = state.fireworks.length - 1; i >= 0; i--) {
+                const fw = state.fireworks[i];
+                fw.x += fw.vx * dt;
+                fw.y += fw.vy * dt;
+                fw.vy += 22 * dt; // Gravity droop
+                fw.life -= dt;
+                if (fw.life <= 0) state.fireworks.splice(i, 1);
+            }
+        }
+
+        function renderCreativeEnding() {
+            // 1. Starry Aurora Sky Gradient
+            const grad = ctx.createLinearGradient(0, 0, 0, SCREEN_H);
+            if (state.theme === 'calm') {
+                grad.addColorStop(0, '#1d4ed8');
+                grad.addColorStop(0.55, '#38bdf8');
+                grad.addColorStop(1, '#fde68a');
+            } else {
+                grad.addColorStop(0, '#050714');
+                grad.addColorStop(0.5, '#1e1b4b');
+                grad.addColorStop(1, '#311042');
+            }
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+            // Twinkling Pixel Stars
+            ctx.fillStyle = '#ffffff';
+            for (let i = 0; i < 45; i++) {
+                const sx = (i * 73 + Math.floor(state.endingTimer * 4)) % SCREEN_W;
+                const sy = (i * 29) % 110;
+                if ((i + Math.floor(state.endingTimer * 3)) % 4 !== 0) {
+                    ctx.fillRect(sx, sy, 1, 1);
+                }
+            }
+
+            // 2. Floating Sky Sanctuary Island & Altar
+            const islX = SCREEN_W / 2 - 90;
+            const islY = 104 + Math.sin(state.endingTimer * 2) * 2;
+            // Underside Earth Triangle
+            ctx.fillStyle = '#3f2e3e';
+            ctx.fillRect(islX + 20, islY + 14, 140, 10);
+            ctx.fillRect(islX + 45, islY + 24, 90, 8);
+            ctx.fillRect(islX + 70, islY + 32, 40, 6);
+            // Lush Top Terrace
+            ctx.fillStyle = '#2d6a4f';
+            ctx.fillRect(islX, islY, 180, 14);
+            ctx.fillStyle = '#52b788';
+            ctx.fillRect(islX, islY, 180, 4);
+
+            // Glowing Ascension Pillar in Center
+            ctx.fillStyle = 'rgba(255, 215, 0, 0.22)';
+            ctx.fillRect(SCREEN_W / 2 - 14, 0, 28, islY);
+            ctx.fillStyle = '#ffd700';
+            ctx.fillRect(SCREEN_W / 2 - 16, islY - 6, 32, 6);
+
+            // 3. All 1-6 Runners Cheering & Jumping on the Sky Altar
+            const count = state.players.length;
+            state.players.forEach((p, idx) => {
+                const offset = (idx - (count - 1) / 2) * 24;
+                const px = Math.round(SCREEN_W / 2 + offset - 6);
+                const jump = Math.abs(Math.sin(state.endingTimer * 5 + idx)) * 6;
+                const py = Math.round(islY - 14 - jump);
+                const spr = sprites.runners[p.colorIdx][Math.floor(state.endingTimer * 6) % 2];
+                ctx.drawImage(spr, px, py);
+            });
+
+            // 4. Pixel Fireworks
+            for (const fw of state.fireworks) {
+                ctx.fillStyle = fw.color;
+                ctx.fillRect(Math.round(fw.x), Math.round(fw.y), 2, 2);
+            }
+        }
+
+        // --- 10. MAIN LOW-PIXEL RENDERER ---
+        function render() {
+            if (state.phase === 'ENDING') {
+                renderCreativeEnding();
+                return;
+            }
+
+            const th = THEMES[state.theme];
+            ctx.fillStyle = th.bg;
+            ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+
+            if (!state.grid.length) return;
+
+            const camX = Math.round(state.camX);
+            const camY = Math.round(state.camY);
+
+            const startCol = Math.max(0, Math.floor(camX / TILE_SIZE));
+            const endCol = Math.min(MAZE_COLS - 1, Math.ceil((camX + SCREEN_W) / TILE_SIZE));
+            const startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
+            const endRow = Math.min(MAZE_ROWS - 1, Math.ceil((camY + SCREEN_H) / TILE_SIZE));
+
+            // 1. Draw Floor & 2.5D Pixel Walls
+            for (let y = startRow; y <= endRow; y++) {
+                for (let x = startCol; x <= endCol; x++) {
+                    const sx = x * TILE_SIZE - camX;
+                    const sy = y * TILE_SIZE - camY;
+
+                    if (state.grid[y][x] === 0) {
+                        ctx.fillStyle = (x + y) % 2 === 0 ? th.floorA : th.floorB;
+                        ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+                    } else {
+                        // Top face
+                        ctx.fillStyle = th.wallTop;
+                        ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
+                        // 2.5D Front bevel if tile below is floor
+                        if (y + 1 < MAZE_ROWS && state.grid[y + 1][x] === 0) {
+                            ctx.fillStyle = th.wallFront;
+                            ctx.fillRect(sx, sy + 10, TILE_SIZE, 6);
+                            ctx.fillStyle = th.wallTrim;
+                            ctx.fillRect(sx, sy + 9, TILE_SIZE, 1);
+                        }
+                    }
+                }
+            }
+
+            // 2. Draw Central Sanctum Gate
+            const me = getLocalPlayer();
+            const unlocked = me && me.relics >= 3;
+            const sanX = state.sanctum.tx * TILE_SIZE - camX + 8;
+            const sanY = state.sanctum.ty * TILE_SIZE - camY + 8;
+            const pulseR = 14 + Math.sin(state.elapsed * 5) * 3;
+            ctx.fillStyle = unlocked ? 'rgba(56, 229, 77, 0.35)' : 'rgba(255, 215, 0, 0.2)';
+            ctx.fillRect(Math.round(sanX - pulseR), Math.round(sanY - pulseR), Math.round(pulseR * 2), Math.round(pulseR * 2));
+            ctx.strokeStyle = unlocked ? '#38e54d' : th.portalColor;
+            ctx.lineWidth = 2;
+            ctx.strokeRect(sanX - 10, sanY - 10, 20, 20);
+
+            // 3. Draw Floor Traps
+            for (const tr of state.traps) {
+                const sx = tr.tx * TILE_SIZE - camX + 1;
+                const sy = tr.ty * TILE_SIZE - camY + 1;
+                if (sx < -16 || sx > SCREEN_W || sy < -16 || sy > SCREEN_H) continue;
+                const active = Math.sin(state.elapsed * 2.5 + tr.phase) > -0.2;
+                ctx.globalAlpha = active ? 1.0 : 0.3;
+                ctx.drawImage(sprites.trap, sx, sy);
+                ctx.globalAlpha = 1.0;
+            }
+
+            // 4. Draw Checkpoint Shrines
+            for (const cp of state.checkpoints) {
+                const sx = cp.tx * TILE_SIZE - camX + 1;
+                const sy = cp.ty * TILE_SIZE - camY;
+                if (sx < -16 || sx > SCREEN_W || sy < -16 || sy > SCREEN_H) continue;
+                const isLit = me && me.cpIndex === cp.id;
+                ctx.drawImage(isLit ? sprites.cpOn : sprites.cpOff, sx, sy);
+            }
+
+            // 5. Draw Uncollected Sacred Relics
+            const bob = Math.round(Math.sin(state.elapsed * 4) * 2);
+            for (const rel of state.relics) {
+                if (me && me.collectedRelicIds.includes(rel.id)) continue;
+                const sx = rel.tx * TILE_SIZE - camX + 2;
+                const sy = rel.ty * TILE_SIZE - camY + 2 + bob;
+                if (sx < -16 || sx > SCREEN_W || sy < -16 || sy > SCREEN_H) continue;
+                ctx.drawImage(sprites.relic, sx, sy);
+            }
+
+            // 6. Draw Patrol Monsters
+            for (const m of state.monsters) {
+                const sx = Math.round(m.x - camX - 7);
+                const sy = Math.round(m.y - camY - 7);
+                if (sx < -16 || sx > SCREEN_W || sy < -16 || sy > SCREEN_H) continue;
+                ctx.drawImage(sprites.monster, sx, sy);
+            }
+
+            // 7. Draw All Runners (1 to 6 Players)
+            for (const p of state.players) {
+                const sx = Math.round(p.x - camX - 6);
+                const sy = Math.round(p.y - camY - 8);
+                if (sx < -20 || sx > SCREEN_W + 20 || sy < -20 || sy > SCREEN_H + 20) continue;
+
+                // Blink if invulnerable after checkpoint respawn
+                if (p.invulnTimer > 0 && Math.floor(state.elapsed * 14) % 2 === 0) continue;
+
+                const spr = sprites.runners[p.colorIdx][p.walkFrame];
+                ctx.drawImage(spr, sx, sy);
+
+                // Tiny Player Tag in Multiplayer
+                if (state.mode === 'multi') {
+                    ctx.fillStyle = PLAYER_COLORS[p.colorIdx].cloak;
+                    ctx.fillRect(sx + 4, sy - 4, 4, 2);
+                }
+            }
+
+            // 8. Draw Pixel Particles
+            for (const pt of state.particles) {
+                ctx.fillStyle = pt.color;
+                ctx.fillRect(Math.round(pt.x - camX), Math.round(pt.y - camY), 2, 2);
+            }
+
+            // 9. Dynamic Torchlight Fog of War (Dark & Adventure Themes)
+            if (th.fogAlpha > 0 && me) {
+                const lightBonus = me.pulseTimer > 0 ? 58 : 0;
+                const rad = th.torchRadius + lightBonus + Math.sin(state.elapsed * 12) * 2;
+                const lx = Math.round(me.x - camX);
+                const ly = Math.round(me.y - camY);
+
+                const fogGrad = ctx.createRadialGradient(lx, ly, rad * 0.35, lx, ly, rad);
+                fogGrad.addColorStop(0, 'rgba(0,0,0,0)');
+                fogGrad.addColorStop(1, `rgba(4, 5, 10, ${th.fogAlpha})`);
+
+                ctx.fillStyle = fogGrad;
+                ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+            }
+
+            // 10. Adventure Lightning Flash
+            if (state.lightningFlash > 0) {
+                ctx.fillStyle = `rgba(220, 245, 255, ${state.lightningFlash * 0.45})`;
+                ctx.fillRect(0, 0, SCREEN_W, SCREEN_H);
+            }
+
+            // 11. Subtle Corner Compass Pointer toward Nearest Relic or Sanctum
+            if (me) {
+                drawObjectiveCompass(me, camX, camY);
+            }
+        }
+
+        function drawObjectiveCompass(me, camX, camY) {
+            let targetX = state.sanctum.tx * TILE_SIZE + 8;
+            let targetY = state.sanctum.ty * TILE_SIZE + 8;
+            let col = '#38e54d';
+
+            if (me.relics < 3) {
+                let bestDist = Infinity;
+                for (const rel of state.relics) {
+                    if (me.collectedRelicIds.includes(rel.id)) continue;
+                    const rx = rel.tx * TILE_SIZE + 8;
+                    const ry = rel.ty * TILE_SIZE + 8;
+                    const d = Math.hypot(rx - me.x, ry - me.y);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        targetX = rx;
+                        targetY = ry;
+                        col = '#ffd700';
+                    }
+                }
+            }
+
+            const ang = Math.atan2(targetY - me.y, targetX - me.x);
+            const cx = Math.round(me.x - camX + Math.cos(ang) * 16);
+            const cy = Math.round(me.y - camY + Math.sin(ang) * 16);
+            ctx.fillStyle = col;
+            ctx.fillRect(cx - 1, cy - 1, 3, 3);
+        }
+
+        // --- 11. LOBBY UI WIRING ---
+        function escapeHtml(s) {
+            return s.replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+
+        function setStatus(msg) {
+            document.getElementById('mp-status-text').textContent = msg;
+        }
+
+        function syncThemeUI() {
+            document.querySelectorAll('.theme-card').forEach(c => {
+                c.classList.toggle('active', c.dataset.theme === state.theme);
+            });
+        }
+
+        function updateLobbyUI() {
+            document.getElementById('display-room-key').textContent = net.roomKey || 'NOT HOSTING';
+            document.getElementById('display-room-type').textContent = `[${net.privacy}]`;
+
+            const rosterEl = document.getElementById('mp-roster');
+            rosterEl.innerHTML = '';
+            for (let i = 0; i < 6; i++) {
+                const m = net.members[i];
+                const slot = document.createElement('div');
+                slot.className = 'slot-item';
+                if (m) {
+                    const pal = PLAYER_COLORS[m.colorIdx];
+                    slot.style.borderColor = pal.cloak;
+                    slot.innerHTML = `
+                        <span style="color:${pal.cloak};">P${i + 1}: ${escapeHtml(m.name)}</span>
+                        <span style="color:#94a3b8;">${m.isBot ? '[AI BOT]' : '[HUMAN]'}</span>
+                    `;
+                } else {
+                    slot.innerHTML = `<span style="color:#475569;">SLOT ${i + 1}: OPEN</span><span style="color:#334155;">---</span>`;
+                }
+                rosterEl.appendChild(slot);
+            }
+        }
+
+        // Theme selection
+        document.querySelectorAll('.theme-card').forEach(card => {
+            card.addEventListener('click', () => {
+                state.theme = card.dataset.theme;
+                syncThemeUI();
+                if (state.mode === 'multi' && net.isHost) net.broadcastLobby();
+            });
+        });
+
+        // Mode tabs
+        document.getElementById('tab-single').addEventListener('click', () => {
+            state.mode = 'single';
+            document.getElementById('tab-single').classList.add('active');
+            document.getElementById('tab-multi').classList.remove('active');
+            document.getElementById('single-panel').style.display = 'block';
+            document.getElementById('multi-panel').style.display = 'none';
+        });
+
+        document.getElementById('tab-multi').addEventListener('click', () => {
+            state.mode = 'multi';
+            document.getElementById('tab-multi').classList.add('active');
+            document.getElementById('tab-single').classList.remove('active');
+            document.getElementById('single-panel').style.display = 'none';
+            document.getElementById('multi-panel').style.display = 'block';
+            if (!net.roomKey) {
+                const nick = document.getElementById('mp-player-name').value.trim() || 'HOST';
+                net.hostRoom(nick, net.privacy);
+            }
+        });
+
+        // Privacy toggles (Open vs Private)
+        document.getElementById('btn-privacy-open').addEventListener('click', () => {
+            net.privacy = 'OPEN';
+            document.getElementById('btn-privacy-open').classList.add('active');
+            document.getElementById('btn-privacy-private').classList.remove('active');
+            const nick = document.getElementById('mp-player-name').value.trim() || 'HOST';
+            net.hostRoom(nick, 'OPEN');
+        });
+
+        document.getElementById('btn-privacy-private').addEventListener('click', () => {
+            net.privacy = 'PRIVATE';
+            document.getElementById('btn-privacy-private').classList.add('active');
+            document.getElementById('btn-privacy-open').classList.remove('active');
+            const nick = document.getElementById('mp-player-name').value.trim() || 'HOST';
+            net.hostRoom(nick, 'PRIVATE');
+        });
+
+        document.getElementById('btn-create-room').addEventListener('click', () => {
+            const nick = document.getElementById('mp-player-name').value.trim() || 'HOST';
+            net.hostRoom(nick, net.privacy);
+        });
+
+        document.getElementById('btn-join-key').addEventListener('click', () => {
+            const key = document.getElementById('join-key-input').value;
+            const nick = document.getElementById('mp-player-name').value.trim() || 'RUNNER';
+            net.joinRoom(key, nick);
+        });
+
+        document.getElementById('btn-scan-open').addEventListener('click', () => net.scanOpenRooms());
+        document.getElementById('btn-add-bot').addEventListener('click', () => net.addBot());
+
+        document.getElementById('btn-copy-key').addEventListener('click', () => {
+            if (!net.roomKey) return;
+            const temp = document.createElement('textarea');
+            temp.value = net.roomKey;
+            document.body.appendChild(temp);
+            temp.select();
+            document.execCommand('copy');
+            document.body.removeChild(temp);
+            setStatus(`Copied Room Key "${net.roomKey}" to clipboard!`);
+        });
+
+        // Launch & Ending Buttons
+        document.getElementById('btn-launch-expedition').addEventListener('click', startExpedition);
+        document.getElementById('btn-play-again').addEventListener('click', startExpedition);
+        document.getElementById('btn-return-lobby').addEventListener('click', () => {
+            state.phase = 'LOBBY';
+            audio.stopMusic();
+            document.getElementById('ending-overlay').style.display = 'none';
+            document.getElementById('lobby-modal').classList.remove('hidden');
+            updateMobileGamepadVisibility();
+        });
+
+        // Top HUD Controls
+        document.getElementById('btn-pad-toggle').addEventListener('click', (e) => {
+            const order = ['AUTO', 'ON', 'OFF'];
+            state.padMode = order[(order.indexOf(state.padMode) + 1) % order.length];
+            e.target.textContent = `PAD: ${state.padMode}`;
+            updateMobileGamepadVisibility();
+        });
+
+        document.getElementById('btn-sfx-toggle').addEventListener('click', (e) => {
+            audio.muted = !audio.muted;
+            e.target.textContent = audio.muted ? 'SFX: OFF' : 'SFX: ON';
+        });
+
+        document.getElementById('btn-menu-open').addEventListener('click', () => {
+            state.phase = 'LOBBY';
+            audio.stopMusic();
+            document.getElementById('lobby-modal').classList.remove('hidden');
+            updateMobileGamepadVisibility();
+        });
+
+        window.addEventListener('resize', updateMobileGamepadVisibility);
+
+        // --- 12. MAIN ANIMATION LOOP ---
+        let lastTime = 0;
+        function mainLoop(ts) {
+            if (!lastTime) lastTime = ts;
+            const dt = Math.min((ts - lastTime) / 1000, 0.08);
+            lastTime = ts;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(mainLoop);
+        }
+
+        window.onload = function() {
+            buildSprites();
+            updateLobbyUI();
+            requestAnimationFrame(mainLoop);
+        };
+    </script>
+</body>
+</html>
